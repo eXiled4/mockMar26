@@ -1,0 +1,18 @@
+#!/bin/sh
+# Minimal Maven wrapper delegator
+# Prefers system 'mvn' on PATH. If JAVA_MOCK is set, also place its bin on PATH so 'mvn' can pick that java.
+
+if [ -n "${JAVA_MOCK-}" ]; then
+  # Ensure JAVA_HOME points to the expected JDK for subprocesses
+  export JAVA_HOME="$JAVA_MOCK"
+  PATH="$JAVA_HOME/bin:$PATH"
+fi
+
+MAVEN_CMD="$(command -v mvn 2>/dev/null || true)"
+
+if [ -n "$MAVEN_CMD" ] && [ -x "$MAVEN_CMD" ]; then
+  exec "$MAVEN_CMD" "$@"
+fi
+
+echo "Maven not found. Please install Apache Maven and ensure 'mvn' is on PATH, or set JAVA_MOCK and run using a shell that has mvn available." >&2
+exit 1

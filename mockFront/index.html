@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Minimal Tasks App (no-build)</title>
+    <style>
+      /* keep minimal styles from src/styles.css for single-file usage */
+      body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 16px; background: #f7f7f7; color: #222; }
+      .app { max-width: 800px; margin: 0 auto; background: #fff; padding: 16px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+      header h1 { margin: 0 0 12px 0; }
+      .form, .edit-form { display:flex; gap:8px; margin-bottom:12px }
+      .form input, .edit-form input { flex:1 1 auto; padding:8px }
+      .form button, .edit-form button, .actions button { padding:8px 10px }
+      .list ul { list-style:none; padding:0; margin:0 }
+      .list li { padding:8px 6px; border-bottom:1px solid #eee; display:flex; align-items:center }
+      .task-line { display:flex; align-items:center; width:100%; gap:8px }
+      .task-text { flex:1 1 auto }
+      .desc { color:#555; font-size:0.9rem }
+      .actions { display:flex; gap:6px }
+      .completed .task-text { opacity:0.7; text-decoration:line-through }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- Use UMD builds so no bundler is required (works on Node 16 with a static server) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+    <script>
+      // Minimal helper to shorten calls
+      const e = React.createElement;
+      const { useState, useEffect } = React;
+
+      const API = 'http://localhost:8080/api/v1/tasks';
+
+      // App implemented without JSX so no transpiler is needed.
+      function App() {
+        const [tasks, setTasks] = useState([]);
+        const [loading, setLoading] = useState(false);
+        const [title, setTitle] = useState('');
+        const [description, setDescription] = useState('');
+        const [editingId, setEditingId] = useState(null);
+        const [editingTitle, setEditingTitle] = useState('');
+        const [editingDescription, setEditingDescription] = useState('');
+
+        async function fetchTasks() {
+          setLoading(true);
+          try {
+            const res = await fetch(API);
+            if (!res.ok) throw new Error('Failed to fetch');
+            const data = await res.json();
+            setTasks(Array.isArray(data) ? data : []);
+          } catch (err) {
+            console.error(err);
+            setTasks([]);
+          } finally { setLoading(false); }
+        }
+
+        useEffect(() => { fetchTasks(); }, []);
+
+        async function handleCreate(ev) {
+          ev.preventDefault();
+          if (!title.trim()) return;
+          const payload = { title: title.trim(), description: description.trim(), completed: false };
+          try {
+            const res = await fetch(API, { method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
+            if (!res.ok) throw new Error('Create failed');
+            setTitle(''); setDescription(''); fetchTasks();
+          } catch (err) { console.error(err); }
+        }
+
+        async function handleDelete(id) {
+          try {
+            const res = await fetch(`${API}/${id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('Delete failed');
+            setTasks(prev => prev.filter(t => t.id !== id));
+          } catch (err) { console.error(err); fetchTasks(); }
+        }
+
+        async function toggleCompleted(task) {
+          try {
+            const res = await fetch(`${API}/${task.id}`, { method: 'PATCH', headers: { 'Content-Type':'application/json' }, body: JSON.stringify({ completed: !task.completed }) });
+            if (!res.ok) throw new Error('Toggle failed');
+            setTasks(prev => prev.map(t => (t.id === task.id ? Object.assign({}, t, { completed: !t.completed }) : t)));
+          } catch (err) { console.error(err); fetchTasks(); }
+        }
+
+        function startEdit(task) { setEditingId(task.id); setEditingTitle(task.title||''); setEditingDescription(task.description||''); }
+        function cancelEdit() { setEditingId(null); setEditingTitle(''); setEditingDescription(''); }
+
+        async function saveEdit(ev) {
+          ev.preventDefault(); if (editingId==null) return;
+          try {
+            const res = await fetch(`${API}/${editingId}`, { method: 'PUT', headers: { 'Content-Type':'application/json' }, body: JSON.stringify({ title: editingTitle.trim(), description: editingDescription.trim() }) });
+            if (!res.ok) throw new Error('Update failed');
+            cancelEdit(); fetchTasks();
+          } catch (err) { console.error(err); }
+        }
+
+        // Render
+        return e('div', { className: 'app' },
+          e('header', null, e('h1', null, 'Tasks')),
+
+          e('section', { className: 'create' },
+            e('h2', null, 'Create Task'),
+            e('form', { onSubmit: handleCreate, className: 'form' },
+              e('input', { placeholder: 'Title', value: title, onChange: (ev) => setTitle(ev.target.value) }),
+              e('input', { placeholder: 'Description', value: description, onChange: (ev) => setDescription(ev.target.value) }),
+              e('button', { type: 'submit' }, 'Add')
+            )
+          ),
+
+          e('section', { className: 'list' },
+            e('h2', null, 'All Tasks'),
+            loading ? e('div', null, 'Loading...') : (tasks.length === 0 ? e('div', null, 'No tasks') : e('ul', null,
+              tasks.map(task => e('li', { key: task.id, className: task.completed ? 'completed' : '' },
+                e('label', { className: 'task-line' },
+                  e('input', { type: 'checkbox', checked: !!task.completed, onChange: () => toggleCompleted(task) }),
+                  editingId === task.id ? (
+                    e('form', { onSubmit: saveEdit, className: 'edit-form' },
+                      e('input', { value: editingTitle, onChange: ev => setEditingTitle(ev.target.value) }),
+                      e('input', { value: editingDescription, onChange: ev => setEditingDescription(ev.target.value) }),
+                      e('button', { type: 'submit' }, 'Save'),
+                      e('button', { type: 'button', onClick: cancelEdit }, 'Cancel')
+                    )
+                  ) : (
+                    e(React.Fragment, null,
+                      e('div', { className: 'task-text' }, e('strong', null, task.title), e('div', { className: 'desc' }, task.description)),
+                      e('div', { className: 'actions' }, e('button', { onClick: () => startEdit(task) }, 'Edit'), e('button', { onClick: () => handleDelete(task.id) }, 'Delete'))
+                    )
+                  )
+                )
+              ))
+            ))
+          ),
+
+          e('footer', null, e('small', null, 'Minimal React frontend consuming REST API'))
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById('root')).render(e(App));
+    </script>
+  </body>
+</html>

@@ -1,0 +1,38 @@
+/* Minimal styling to keep UI readable */
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  padding: 16px;
+  background: #f7f7f7;
+  color: #222;
+}
+.app {
+  max-width: 800px;
+  margin: 0 auto;
+  background: #fff;
+  padding: 16px;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+header h1 {
+  margin: 0 0 12px 0;
+}
+.form, .edit-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.form input, .edit-form input {
+  flex: 1 1 auto;
+  padding: 8px;
+}
+.form button, .edit-form button, .actions button {
+  padding: 8px 10px;
+}
+.list ul { list-style: none; padding: 0; margin: 0; }
+.list li { padding: 8px 6px; border-bottom: 1px solid #eee; display:flex; align-items:center; }
+.task-line { display:flex; align-items:center; width:100%; gap:8px; }
+.task-text { flex: 1 1 auto; }
+.desc { color:#555; font-size:0.9rem }
+.actions { display:flex; gap:6px; }
+.completed .task-text { opacity: 0.7; text-decoration: line-through; }
